@@ -3,7 +3,7 @@
 - **Формат:** соло
 - **Участник 1:** Карпухина Александра, группа 3П3, `@sativo4ka` — владелец репозитория
 - **Тема:** № 14 из списка — Анализатор текстов и заимствований
-- **Бронь:** <ссылка на тред в Discussions> (утверждена)
+- **Бронь:** (https://github.com/ithub-csharp-2026-autumn/practice-hub/discussions/8) (утверждена)
 - **Репозиторий:** https://github.com/sativo4ka/csharp-practice--karpukhina-
 - **Интерфейс:** консоль
 - **Соавтор в коммитах:** преподаватель (`Co-authored-by: Andrei Shpatovich <shpatovichad@ithub.ru>`)
