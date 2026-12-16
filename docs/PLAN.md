@@ -54,12 +54,12 @@
 - [x] Добавила Collaborator `sa-teach`, приглашение принято — [1]
 - [x] Настроила слияние: только merge commit, автоудаление веток выключено — [1]
 - [x] Rulesets `protect-main` и `keep-branches` активны, пробный push в `main` отклонён — [1]
-- [ ] Оставить ссылку на репозиторий в треде брони — [1]
+- [x] Оставить ссылку на репозиторий в треде брони — [1]
 
 ### День 3 — 16.12.2026
 - [x] Заполнила роли, даты и задачи в `docs/PLAN.md` — [1]
-- [ ] PR `docs/plan` с `Co-authored-by: Andrei Shpatovich <shpatovichad@ithub.ru>`, ревьюер `sa-teach` — [1]
-- [ ] Учесть замечания, получить Approve, влить merge commit (КТ3) — [1]
+- [x] PR `docs/plan` с `Co-authored-by: Andrei Shpatovich <shpatovichad@ithub.ru>`, ревьюер `sa-teach` — [1]
+- [x] Учесть замечания, получить Approve, влить merge commit (КТ3) — [1]
 
 ### День 4 — 17.12.2026
 - [ ] User Stories: ≥ 6 с приоритетом и критериями приёмки — [1]
