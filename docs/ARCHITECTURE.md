@@ -1,179 +1,165 @@
-# Архитектура: <Название проекта>
-
-<!--
-  КАК ЗАПОЛНЯТЬ
-  1. Коротко: 1–2 страницы текста плюс диаграммы. Каждый раздел — несколько предложений или таблица.
-  2. Диаграммы Mermaid: соло ≥ 2, пара ≥ 3. Они должны соответствовать РЕАЛЬНОМУ коду:
-     изменили классы — обновите диаграмму в том же PR.
-  3. Ниже диаграммы нарисованы для учебной темы «Библиотека». Замените их своими.
-     Проверить синтаксис можно на https://mermaid.live.
-  4. На защите вы объясняете каждый класс и каждую стрелку. ИИ помогает, но отвечаете вы.
--->
+# Архитектура: Анализатор текстов и заимствований
 
 ## 1. Обзор
 
-<!-- 2–4 предложения: что делает приложение и как устроено в целом. -->
-
-<описание>
+Консольное приложение на C# для анализа текстовых документов и поиска потенциальных заимствований между ними. Приложение загружает тексты, нормализует их, строит частотные словари и шинглы (n-граммы), вычисляет метрики сходства пар документов и формирует отчёт с учётом заданного порога. Вся логика анализа изолирована в слое `Core`, а консольный интерфейс и работа с файлами вынесены во внешние слои.
 
 ## 2. Структура решения
 
 | Проект | Тип | Ответственность | Зависит от |
 |---|---|---|---|
-| `<Project>.Core` | classlib | Бизнес-логика: модели, правила, сервисы, интерфейсы | — |
-| `<Project>.App` | console / wpf / … | Ввод-вывод, меню, вызов сервисов Core | `Core` |
-| `<Project>.Tests` | xunit / nunit | Модульные и сценарные тесты | `Core` |
+| `TextPlagiarism.Core` | classlib | Модели документов, нормализация, частотный анализ, шинглы, расчёт сходства, интерфейсы | — |
+| `TextPlagiarism.App` | console | Парсинг аргументов CLI, загрузка файлов с диска, вывод отчёта и ошибок | `TextPlagiarism.Core` |
+| `TextPlagiarism.Tests` | xunit / nunit | Модульные и сценарные тесты по `Test Stories` | `TextPlagiarism.Core` |
 
-**Правило зависимостей:** `Core` ни от чего не зависит и не использует `Console`, UI и сеть. `App` и `Tests` зависят от `Core`, а не друг от друга.
+**Правило зависимостей:** `Core` ни от чего не зависит и не использует `Console`, UI, файловую систему и сеть. `App` и `Tests` зависят от `Core`, а не друг от друга.
 
 ## 3. Компоненты
 
 ```mermaid
 flowchart LR
-    User(["Пользователь"]) --> Menu
-    subgraph App["Library.App — интерфейс"]
-        Menu["ConsoleMenu"]
+    User(["Пользователь CLI"]) --> Cli["Program / CliRunner"]
+    subgraph App["TextPlagiarism.App — интерфейс"]
+        Cli
+        Loader["FileDocumentLoader"]
+        ReportWriter["ConsoleReportWriter"]
     end
-    subgraph Core["Library.Core — бизнес-логика"]
-        Service["LoanService"]
-        Domain["Domain: Book, Reader, Loan"]
-        Ports["Интерфейсы: ILoanRepository, TimeProvider"]
-        Storage["Storage: JsonLoanRepository"]
+    subgraph Core["TextPlagiarism.Core — бизнес-логика"]
+        Analyzer["PlagiarismAnalyzer"]
+        Normalizer["TextNormalizer"]
+        Shingler["ShingleGenerator"]
+        Similarity["ISimilarityMetric"]
+        Models["Document, ComparisonResult, AnalysisOptions"]
+        Ports["IDocumentSource, IReportSink"]
     end
-    Tests["Library.Tests"] --> Service
-    Menu --> Service
-    Service --> Domain
-    Service --> Ports
-    Storage -. реализует .-> Ports
+    Tests["TextPlagiarism.Tests"] --> Analyzer
+    Cli --> Loader
+    Cli --> Analyzer
+    Cli --> ReportWriter
+    Analyzer --> Normalizer
+    Analyzer --> Shingler
+    Analyzer --> Similarity
+    Analyzer --> Models
+    Loader -. реализует .-> Ports
+    ReportWriter -. реализует .-> Ports
 ```
 
 ## 4. Модель предметной области
 
 ```mermaid
 classDiagram
-    class Book {
-        +string Isbn
-        +string Title
-        +int CopiesAvailable
-    }
-    class Reader {
-        +string Id
-        +string Name
-    }
-    class Loan {
+    class Document {
         <<record>>
-        +Guid Id
-        +string Isbn
-        +string ReaderId
-        +DateTimeOffset DueAt
-        +IsOverdue(DateTimeOffset now) bool
+        +string Id
+        +string Title
+        +string RawText
     }
-    class ILoanRepository {
+    class NormalizedDocument {
+        <<record>>
+        +string DocumentId
+        +IReadOnlyList~string~ Tokens
+        +IReadOnlyDictionary~string, int~ TermFrequencies
+        +IReadOnlySet~string~ Shingles
+    }
+    class AnalysisOptions {
+        <<record>>
+        +int ShingleSize
+        +double SimilarityThreshold
+        +bool RemoveStopWords
+    }
+    class ComparisonPairResult {
+        <<record>>
+        +string LeftDocumentId
+        +string RightDocumentId
+        +double SimilarityScore
+        +bool ExceedsThreshold
+    }
+    class ISimilarityMetric {
         <<interface>>
-        +Add(Loan loan)
-        +FindByReader(string readerId) IReadOnlyList~Loan~
+        +double Calculate(NormalizedDocument left, NormalizedDocument right)
     }
-    class LoanService {
-        -ILoanRepository repository
-        -TimeProvider clock
-        +Issue(string isbn, string readerId) Loan
-        +Overdue() IEnumerable~Loan~
+    class JaccardSimilarityMetric {
+        +double Calculate(NormalizedDocument left, NormalizedDocument right)
     }
-    class LoanLimitExceededException
-    LoanService --> ILoanRepository : хранит выдачи
-    LoanService ..> Loan : создаёт
-    LoanService ..> LoanLimitExceededException : бросает
-    Reader "1" --> "0..3" Loan
-    Book "1" --> "*" Loan
+    class PlagiarismAnalyzer {
+        -TextNormalizer normalizer
+        -ShingleGenerator shingleGenerator
+        -ISimilarityMetric similarityMetric
+        +Analyze(IEnumerable~Document~ documents, AnalysisOptions options) IReadOnlyList~ComparisonPairResult~
+    }
+    PlagiarismAnalyzer --> TextNormalizer
+    PlagiarismAnalyzer --> ShingleGenerator
+    PlagiarismAnalyzer --> ISimilarityMetric
+    JaccardSimilarityMetric ..|> ISimilarityMetric
+    PlagiarismAnalyzer ..> Document
+    PlagiarismAnalyzer ..> NormalizedDocument
+    PlagiarismAnalyzer ..> ComparisonPairResult
 ```
 
 ## 5. Ключевой сценарий
 
-<!-- Диаграмма последовательности для самой важной истории. Покажите и «счастливый путь», и ошибку. -->
-
 ```mermaid
 sequenceDiagram
-    actor U as Читатель
-    participant M as ConsoleMenu
-    participant S as LoanService
-    participant R as ILoanRepository
-    U->>M: «Взять книгу»
-    M->>S: Issue(isbn, readerId)
-    S->>R: FindByReader(readerId)
-    R-->>S: активные выдачи
-    alt меньше 3 книг
-        S->>R: Add(loan)
-        S-->>M: Loan
-        M-->>U: «Вернуть до 15.09»
-    else лимит исчерпан
-        S-->>M: LoanLimitExceededException
-        M-->>U: «Лимит — 3 книги»
+    actor U as Пользователь CLI
+    participant C as CliRunner
+    participant L as FileDocumentLoader
+    participant A as PlagiarismAnalyzer
+    participant R as ConsoleReportWriter
+    U->>C: Запуск с путём к папке, N и порогом
+    C->>C: Валидация параметров
+    alt некорректные аргументы
+        C-->>U: Сообщение об ошибке и код выхода != 0
+    else параметры валидны
+        C->>L: Загрузить документы
+        L-->>C: Список Document
+        C->>A: Analyze(documents, options)
+        A-->>C: Список ComparisonPairResult
+        C->>R: Вывести отчёт
+        R-->>U: Таблица/список пар и сходство
     end
 ```
-
 ## 6. Состояния
 
-<!-- Для тем с состояниями (игры, автоматы, заказы, лифты) — диаграмма состояний ключевой сущности.
-     Если состояний нет, раздел можно удалить. -->
-
-```mermaid
-stateDiagram-v2
-    [*] --> Available
-    Available --> Loaned: Issue
-    Available --> Reserved: Reserve
-    Reserved --> Loaned: Issue
-    Loaned --> Available: Return
-    Loaned --> Overdue: срок истёк
-    Overdue --> Available: Return + штраф
-```
+Для данной предметной области отдельная диаграмма состояний не приводится, поскольку обработка текстовых документов выполняется в виде линейного конвейера преобразований (загрузка, нормализация, вычисление признаков и попарное сравнение) без жизненного цикла сущностей с длительным хранением промежуточных состояний.
 
 ## 7. Структуры данных и алгоритмы
 
 | Где | Что выбрано | Почему | Сложность |
 |---|---|---|---|
-| <Поиск выдач по читателю> | `Dictionary<string, List<Loan>>` | <быстрый доступ по ключу> | O(1) |
-| <Очередь резерва> | `Queue<string>` | <первым пришёл — первым получил> | O(1) |
-| | | | |
+| Частотный словарь слов документа | `Dictionary<string, int>` | Быстрый подсчёт и доступ по токену без повторного сканирования списка | O(1) средний доступ |
+| Набор шинглов документа | `HashSet<string>` | Быстрая проверка наличия шингла и вычисление пересечения/объединения для Жаккара | O(1) средняя проверка |
+| Формирование шинглов из токенов | Скользящее окно по `IReadOnlyList<string>` | Линейный проход по токенам с окном размера `k` без лишних аллокаций | O(n · k) |
+| Попарное сравнение документов | Перебор неупорядоченных пар `(i, j)`, где `i < j` | Каждая пара документов проверяется ровно один раз | O(m²), где m — число документов |
 
 ## 8. Паттерны и принципы
 
 | Паттерн | Где | Зачем |
 |---|---|---|
-| Repository | `ILoanRepository` | Подменить хранилище в тестах реализацией в памяти |
-| Strategy | <`IFinePolicy`> | <Разные правила расчёта штрафа без `if` по типу> |
-| Observer (`event`) | <`LoanService.LoanIssued`> | <UI узнаёт о событиях, а Core не зависит от UI> |
-| | | |
+| Strategy | `ISimilarityMetric` (`JaccardSimilarityMetric`, при необходимости косинусная мера) | Подменять или добавлять метрики сходства без изменения `PlagiarismAnalyzer` |
+| Repository / Port-Adapter | `IDocumentSource`, `IReportSink` и их реализации в `App` | Отделить чтение файлов и вывод в консоль от логики анализа в `Core` |
+| Dependency Injection (через конструктор) | `PlagiarismAnalyzer`, `CliRunner` | Передавать зависимости явно и легко подменять их в тестах |
 
 ## 9. Ошибки и валидация
 
-<!-- Какие собственные исключения есть, где проверяются входные данные, как App показывает ошибки. -->
-
 | Ситуация | Исключение или результат | Что видит пользователь |
 |---|---|---|
-| <Превышен лимит> | `<LoanLimitExceededException>` | <«Лимит — 3 книги»> |
-| | | |
+| Неверный размер шингла (`<= 0`) или порог вне `[0..1]` | `ArgumentOutOfRangeException` / ошибка валидации опций | Понятное описание допустимого диапазона параметров без стека вызовов |
+| Несуществующий путь к файлу или папке | `DirectoryNotFoundException` / `FileNotFoundException` (обрабатывается в `App`) | Сообщение о том, что указанный путь не найден |
+| Пустой документ или текст короче шингла | Пустые коллекции токенов/шинглов; сходство `0.0` при отсутствии элементов | Корректный расчёт без падения с `DivideByZeroException` или `ArgumentException` |
 
 ## 10. Тестируемость
 
 | Внешняя зависимость | Абстракция | В тестах |
 |---|---|---|
-| Время | `TimeProvider` | `FakeTimeProvider` |
-| Случайность | <`Random` с seed через конструктор> | <фиксированный seed> |
-| Файлы | <`ILoanRepository`> | <`InMemoryLoanRepository`> |
+| Файловая система | `IDocumentSource` | Передача `Document` напрямую в памяти или `InMemoryDocumentSource` |
+| Вывод отчёта | `IReportSink` | Захват строк отчёта в тестовый буфер / `StringBuilder` |
+| Метрика сходства | `ISimilarityMetric` | Реальная `JaccardSimilarityMetric` или детерминированный стаб |
 
-**Что и как тестируем:** модульные тесты — правила и расчёты в <...>; сценарные тесты — Test Stories на уровне сервисов (`tests/<Project>.Tests/Scenarios/`).
+**Что и как тестируем:** модульные тесты — нормализация (пунктуация, дефисы, числа, пустые строки), построение частот и шинглов, расчёт метрик; сценарные тесты — `Test Stories` (`TS-01`–`TS-10`) на уровне сервисов и валидации в `tests/TextPlagiarism.Tests/`.
 
 ## 11. Решения и компромиссы
 
 | # | Решение | Альтернативы | Почему так |
 |---|---|---|---|
-| 1 | <Храним состояние в JSON> | <SQLite, CSV> | <Без внешних зависимостей, легко читать глазами> |
-| 2 | | | |
-
-## 12. Кто за что отвечает
-
-<!-- Для пары: какие модули и классы чьи. Соло: удалите раздел. -->
-
-| Модуль или класс | Ответственный |
-|---|---|
-| | @<логин> |
+| 1 | Попарное сравнение документов в памяти (`O(m²)`) | Внешние поисковые индексы / БД | Для учебного набора текстовых файлов достаточно и не требует внешней инфраструктуры |
+| 2 | Разделение на `Core`, `App` и `Tests` | Весь код в одном консольном проекте | Позволяет тестировать `Core` изолированно и соблюдать правило зависимостей |
