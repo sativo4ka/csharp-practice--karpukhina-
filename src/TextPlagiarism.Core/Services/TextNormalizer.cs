@@ -23,18 +23,17 @@ public sealed class TextNormalizer : ITextNormalizer
             StringComparer.Ordinal);
     }
 
-    public string Normalize(string text)
+    public IReadOnlyList<string> Normalize(string text)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            return string.Empty;
+            return Array.Empty<string>();
         }
 
         var normalized = NormalizeToken(text);
         var tokens = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var filtered = tokens.Where(token => !_stopWords.Contains(token));
 
-        return string.Join(' ', filtered);
+        return tokens.Where(token => !_stopWords.Contains(token)).ToArray();
     }
 
     private static string NormalizeToken(string input)
