@@ -12,7 +12,7 @@ public class TextNormalizerTests
 
         var result = normalizer.Normalize("Ёжик и Енот, на столе! Это — тест.");
 
-        Assert.Equal("ежик енот столе тест", result);
+        Assert.Equal(["ежик", "енот", "столе", "тест"], result);
     }
 
     [Fact]
@@ -20,7 +20,7 @@ public class TextNormalizerTests
     {
         var normalizer = new TextNormalizer(["spam", "ads"]);
 
-        Assert.Equal(string.Empty, normalizer.Normalize("   "));
-        Assert.Equal("clean text", normalizer.Normalize("Spam, CLEAN! ads text."));
+        Assert.Empty(normalizer.Normalize("   "));
+        Assert.Equal(["clean", "text"], normalizer.Normalize("Spam, CLEAN! ads text."));
     }
 }
