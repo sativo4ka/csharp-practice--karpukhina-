@@ -1,34 +1,27 @@
-using System.Collections.Generic;
 using TextPlagiarism.Core.Services;
 using Xunit;
 
-namespace TextPlagiarism.Tests.Scenarios;
+namespace TextPlagiarism.Tests.Unit;
 
-public class ScenarioTests
+public class ShingleGeneratorTests
 {
     [Fact]
-    public void TS01_NormalizeAndBuildShingles_ReturnsExpectedSequence()
+    public void CreateShingles_ReturnsShingles_ForStandardSize()
     {
-        var normalizer = new TextNormalizer();
-        var shingleGenerator = new ShingleGenerator();
-        var text = "Привет, мир! Привет, код и тесты.";
+        var generator = new ShingleGenerator();
 
-        IReadOnlyList<string> tokens = normalizer.Normalize(text);
-        var shingles = shingleGenerator.CreateShingles(tokens, size: 2);
+        var result = generator.CreateShingles(["один", "два", "три", "четыре"], size: 2);
 
-        Assert.NotEmpty(tokens);
-        Assert.NotEmpty(shingles);
+        Assert.Equal(["один два", "два три", "три четыре"], result);
     }
 
     [Fact]
-    public void TS02_NormalizeAndCountFrequencies_ReturnsExpectedDictionary()
+    public void CreateShingles_ReturnsEmpty_WhenTokensFewerThanSize()
     {
-        var normalizer = new TextNormalizer();
-        var text = "код и тесты, тесты и код, код";
+        var generator = new ShingleGenerator();
 
-        IReadOnlyList<string> tokens = normalizer.Normalize(text);
+        var result = generator.CreateShingles(["один", "два"], size: 3);
 
-        Assert.NotEmpty(tokens);
-        Assert.Equal(7, tokens.Count);
+        Assert.Empty(result);
     }
 }
