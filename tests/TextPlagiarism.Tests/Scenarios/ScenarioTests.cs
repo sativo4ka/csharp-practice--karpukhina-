@@ -14,7 +14,7 @@ public class ScenarioTests
         var text = "Привет, мир! Привет, код и тесты.";
 
         IReadOnlyList<string> tokens = normalizer.Normalize(text);
-        var shingles = shingleGenerator.BuildShingles(tokens, 2);
+        var shingles = shingleGenerator.CreateShingles(tokens, size: 2);
 
         Assert.NotEmpty(tokens);
         Assert.NotEmpty(shingles);
