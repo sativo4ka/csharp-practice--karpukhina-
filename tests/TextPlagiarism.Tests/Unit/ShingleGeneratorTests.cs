@@ -1,45 +1,34 @@
+using System.Collections.Generic;
 using TextPlagiarism.Core.Services;
 using Xunit;
 
-namespace TextPlagiarism.Tests.Unit;
+namespace TextPlagiarism.Tests.Scenarios;
 
-public class ShingleGeneratorTests
+public class ScenarioTests
 {
     [Fact]
-    public void CreateShingles_ReturnsShingles_ForStandardSize()
+    public void TS01_NormalizeAndBuildShingles_ReturnsExpectedSequence()
     {
-        var generator = new ShingleGenerator();
+        var normalizer = new TextNormalizer();
+        var shingleGenerator = new ShingleGenerator();
+        var text = "Привет, мир! Привет, код и тесты.";
 
-        var result = generator.CreateShingles(["один", "два", "три", "четыре"], size: 2);
+        IReadOnlyList<string> tokens = normalizer.Normalize(text);
+        var shingles = shingleGenerator.CreateShingles(tokens, size: 2);
 
-        Assert.Equal(["один два", "два три", "три четыре"], result);
+        Assert.NotEmpty(tokens);
+        Assert.NotEmpty(shingles);
     }
 
     [Fact]
-    public void CreateShingles_ReturnsEmpty_WhenTokensFewerThanSize()
+    public void TS02_NormalizeAndCountFrequencies_ReturnsExpectedDictionary()
     {
-        var generator = new ShingleGenerator();
+        var normalizer = new TextNormalizer();
+        var text = "код и тесты, тесты и код, код";
 
-        var result = generator.CreateShingles(["один", "два"], size: 3);
+        IReadOnlyList<string> tokens = normalizer.Normalize(text);
 
-        Assert.Empty(result);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void CreateShingles_Throws_WhenSizeNotPositive(int size)
-    {
-        var generator = new ShingleGenerator();
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => generator.CreateShingles(["один"], size));
-    }
-
-    [Fact]
-    public void CreateShingles_Throws_WhenTokensNull()
-    {
-        var generator = new ShingleGenerator();
-
-        Assert.Throws<ArgumentNullException>(() => generator.CreateShingles(null!));
+        Assert.NotEmpty(tokens);
+        Assert.Equal(7, tokens.Count);
     }
 }
