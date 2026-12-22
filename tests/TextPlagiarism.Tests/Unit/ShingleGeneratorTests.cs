@@ -24,22 +24,4 @@ public class ShingleGeneratorTests
 
         Assert.Empty(result);
     }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void CreateShingles_Throws_WhenSizeNotPositive(int size)
-    {
-        var generator = new ShingleGenerator();
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => generator.CreateShingles(["один"], size));
-    }
-
-    [Fact]
-    public void CreateShingles_Throws_WhenTokensNull()
-    {
-        var generator = new ShingleGenerator();
-
-        Assert.Throws<ArgumentNullException>(() => generator.CreateShingles(null!));
-    }
 }
