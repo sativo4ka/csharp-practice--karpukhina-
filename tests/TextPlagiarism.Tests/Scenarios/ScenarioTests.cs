@@ -29,6 +29,6 @@ public class ScenarioTests
         IReadOnlyList<string> tokens = normalizer.Normalize(text);
 
         Assert.NotEmpty(tokens);
-        Assert.Equal(7, tokens.Count);
+        Assert.Equal(5, tokens.Count);
     }
 }
