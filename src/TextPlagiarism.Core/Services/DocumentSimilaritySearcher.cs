@@ -71,7 +71,10 @@ public sealed class DocumentSimilaritySearcher
     private IReadOnlyList<string> Tokenize(string text)
     {
         var normalized = _normalizer.Normalize(text);
-        return normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return normalized
+            .Where(token => !string.IsNullOrWhiteSpace(token))
+            .Select(token => token.Trim())
+            .ToArray();
     }
 
     private static Dictionary<string, int> CountFrequencies(IEnumerable<string> tokens)
