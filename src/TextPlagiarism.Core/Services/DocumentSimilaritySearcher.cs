@@ -11,16 +11,13 @@ public sealed record DocumentMatch(string FilePath, double Score);
 public sealed class DocumentSimilaritySearcher
 {
     private readonly TextNormalizer _normalizer;
-    private readonly FrequencyCounter _frequencyCounter;
     private readonly SimilarityCalculator _similarityCalculator;
 
     public DocumentSimilaritySearcher(
         TextNormalizer? normalizer = null,
-        FrequencyCounter? frequencyCounter = null,
         SimilarityCalculator? similarityCalculator = null)
     {
         _normalizer = normalizer ?? new TextNormalizer();
-        _frequencyCounter = frequencyCounter ?? new FrequencyCounter();
         _similarityCalculator = similarityCalculator ?? new SimilarityCalculator();
     }
 
@@ -41,7 +38,7 @@ public sealed class DocumentSimilaritySearcher
         }
 
         var queryTokens = Tokenize(queryText);
-        var queryFreq = _frequencyCounter.Count(queryTokens);
+        var queryFreq = CountFrequencies(queryTokens);
         var matches = new List<DocumentMatch>();
 
         foreach (var filePath in Directory.EnumerateFiles(folderPath, searchPattern, SearchOption.TopDirectoryOnly))
@@ -52,7 +49,7 @@ public sealed class DocumentSimilaritySearcher
             var score = metric switch
             {
                 SimilarityMetric.Jaccard => _similarityCalculator.Jaccard(queryTokens, docTokens),
-                SimilarityMetric.Cosine => _similarityCalculator.Cosine(queryFreq, _frequencyCounter.Count(docTokens)),
+                SimilarityMetric.Cosine => _similarityCalculator.Cosine(queryFreq, CountFrequencies(docTokens)),
                 _ => throw new ArgumentOutOfRangeException(nameof(metric))
             };
 
@@ -75,5 +72,15 @@ public sealed class DocumentSimilaritySearcher
     {
         var normalized = _normalizer.Normalize(text);
         return normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    private static Dictionary<string, int> CountFrequencies(IEnumerable<string> tokens)
+    {
+        var result = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var token in tokens)
+        {
+            result[token] = result.TryGetValue(token, out var count) ? count + 1 : 1;
+        }
+        return result;
     }
 }
