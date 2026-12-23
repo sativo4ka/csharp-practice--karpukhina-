@@ -1,3 +1,4 @@
+using Xunit;
 using TextPlagiarism.Core.Services;
 
 namespace TextPlagiarism.Tests;
