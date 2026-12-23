@@ -1,86 +1,75 @@
-namespace TextPlagiarism.Core.Services;
+using System.Text;
+using Xunit;
+using TextPlagiarism.Core.Services;
 
-public enum SimilarityMetric
+namespace TextPlagiarism.Tests;
+
+public sealed class DocumentSimilaritySearcherTests
 {
-    Jaccard,
-    Cosine
-}
-
-public sealed record DocumentMatch(string FilePath, double Score);
-
-public sealed class DocumentSimilaritySearcher
-{
-    private readonly TextNormalizer _normalizer;
-    private readonly SimilarityCalculator _similarityCalculator;
-
-    public DocumentSimilaritySearcher(
-        TextNormalizer? normalizer = null,
-        SimilarityCalculator? similarityCalculator = null)
+    [Fact]
+    public void Search_ReturnsRankedMatches_ByCosine()
     {
-        _normalizer = normalizer ?? new TextNormalizer();
-        _similarityCalculator = similarityCalculator ?? new SimilarityCalculator();
+        var dir = CreateTempDir();
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "high.txt"), "тест сходство документов текст", Encoding.UTF8);
+            File.WriteAllText(Path.Combine(dir, "low.txt"), "совсем другая тема без совпадений", Encoding.UTF8);
+
+            var searcher = new DocumentSimilaritySearcher();
+            var matches = searcher.Search(dir, "тест сходство документов", SimilarityMetric.Cosine);
+
+            Assert.NotEmpty(matches);
+            Assert.EndsWith("high.txt", matches[0].FilePath, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
-    public IReadOnlyList<DocumentMatch> Search(
-        string folderPath,
-        string queryText,
-        SimilarityMetric metric = SimilarityMetric.Cosine,
-        double threshold = 0.0,
-        int? topK = null,
-        string searchPattern = "*.txt")
+    [Fact]
+    public void Search_RespectsThresholdAndTopK()
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(folderPath);
-        ArgumentNullException.ThrowIfNull(queryText);
-
-        if (!Directory.Exists(folderPath))
+        var dir = CreateTempDir();
+        try
         {
-            throw new DirectoryNotFoundException($"Directory not found: {folderPath}");
+            File.WriteAllText(Path.Combine(dir, "a.txt"), "альфа бета гамма", Encoding.UTF8);
+            File.WriteAllText(Path.Combine(dir, "b.txt"), "альфа бета дельта", Encoding.UTF8);
+            File.WriteAllText(Path.Combine(dir, "c.txt"), "омега", Encoding.UTF8);
+
+            var searcher = new DocumentSimilaritySearcher();
+            var matches = searcher.Search(dir, "альфа бета", SimilarityMetric.Jaccard, threshold: 0.3, topK: 1);
+
+            Assert.Single(matches);
         }
-
-        var queryTokens = Tokenize(queryText);
-        var queryFreq = CountFrequencies(queryTokens);
-        var matches = new List<DocumentMatch>();
-
-        foreach (var filePath in Directory.EnumerateFiles(folderPath, searchPattern, SearchOption.TopDirectoryOnly))
+        finally
         {
-            var content = File.ReadAllText(filePath);
-            var docTokens = Tokenize(content);
-
-            var score = metric switch
-            {
-                SimilarityMetric.Jaccard => _similarityCalculator.Jaccard(queryTokens, docTokens),
-                SimilarityMetric.Cosine => _similarityCalculator.Cosine(queryFreq, CountFrequencies(docTokens)),
-                _ => throw new ArgumentOutOfRangeException(nameof(metric))
-            };
-
-            if (score >= threshold)
-            {
-                matches.Add(new DocumentMatch(filePath, score));
-            }
+            Directory.Delete(dir, recursive: true);
         }
-
-        var ordered = matches
-            .OrderByDescending(m => m.Score)
-            .ThenBy(m => m.FilePath, StringComparer.Ordinal);
-
-        return topK is > 0
-            ? ordered.Take(topK.Value).ToList()
-            : ordered.ToList();
     }
 
-    private IReadOnlyList<string> Tokenize(string text)
+    [Fact]
+    public void Search_MissingFolder_ThrowsDirectoryNotFound()
     {
-        var normalized = _normalizer.Normalize(text);
-        return normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var searcher = new DocumentSimilaritySearcher();
+        var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+
+        Assert.Throws<DirectoryNotFoundException>(() => searcher.Search(missing, "запрос"));
     }
 
-    private static Dictionary<string, int> CountFrequencies(IEnumerable<string> tokens)
+    [Fact]
+    public void Search_InvalidArguments_Throw()
     {
-        var result = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var token in tokens)
-        {
-            result[token] = result.TryGetValue(token, out var count) ? count + 1 : 1;
-        }
-        return result;
+        var searcher = new DocumentSimilaritySearcher();
+
+        Assert.Throws<ArgumentException>(() => searcher.Search(" ", "запрос"));
+        Assert.Throws<ArgumentNullException>(() => searcher.Search(Path.GetTempPath(), null!));
+    }
+
+    private static string CreateTempDir()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "tp_search_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return dir;
     }
 }
