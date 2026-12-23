@@ -1,4 +1,5 @@
 using System.Text;
+using Xunit;
 using TextPlagiarism.Core.Services;
 
 namespace TextPlagiarism.Tests;
@@ -9,14 +10,13 @@ public sealed class ScenarioTests_Day8
     public void TS03_HighSimilarity_BothMetricsAboveThreshold()
     {
         var normalizer = new TextNormalizer();
-        var counter = new FrequencyCounter();
         var calculator = new SimilarityCalculator();
 
-        var tokensA = normalizer.Normalize("Анализ текста и поиск заимствований").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var tokensB = normalizer.Normalize("Анализ текста и поиск заимствований в отчёте").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var tokensA = normalizer.Normalize("Анализ текста и поиск заимствований").ToArray();
+        var tokensB = normalizer.Normalize("Анализ текста и поиск заимствований в отчёте").ToArray();
 
         var jaccard = calculator.Jaccard(tokensA, tokensB);
-        var cosine = calculator.Cosine(counter.Count(tokensA), counter.Count(tokensB));
+        var cosine = calculator.Cosine(CountFrequencies(tokensA), CountFrequencies(tokensB));
 
         Assert.True(jaccard >= 0.5);
         Assert.True(cosine >= 0.7);
@@ -25,14 +25,13 @@ public sealed class ScenarioTests_Day8
     [Fact]
     public void TS04_LowSimilarity_ScoresNearZero()
     {
-        var counter = new FrequencyCounter();
         var calculator = new SimilarityCalculator();
 
         var a = new[] { "компилятор", "память", "поток" };
         var b = new[] { "рецепт", "духовка", "сахар" };
 
         Assert.Equal(0.0, calculator.Jaccard(a, b), 6);
-        Assert.Equal(0.0, calculator.Cosine(counter.Count(a), counter.Count(b)), 6);
+        Assert.Equal(0.0, calculator.Cosine(CountFrequencies(a), CountFrequencies(b)), 6);
     }
 
     [Fact]
@@ -73,6 +72,16 @@ public sealed class ScenarioTests_Day8
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    private static Dictionary<string, int> CountFrequencies(IEnumerable<string> tokens)
+    {
+        var result = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var token in tokens)
+        {
+            result[token] = result.TryGetValue(token, out var count) ? count + 1 : 1;
+        }
+        return result;
     }
 
     private static string CreateTempDir()
